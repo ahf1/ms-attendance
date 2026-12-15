@@ -1,0 +1,77 @@
+# Project notes: MS Nordic Attendance
+
+- **Live app:** https://ahf1.github.io/ms-attendance/
+- **Repo:** https://github.com/ahf1/ms-attendance (public, GitHub Pages from `main` / root)
+- **Owner:** a volunteer coach, not a professional developer. Explain steps plainly and give click-by-click instructions for anything done in GitHub or Google Cloud.
+
+## Keep this repo anonymous
+
+The repo is public. Never put names of people, schools, teams or places in it, and no email addresses or other identifying details. That applies to code, comments, docs, commit messages and commit author info. Use roles instead ("the owner", "the head coach", "a coach").
+
+## What it is
+
+A phone-browser attendance app for about 30 middle school skiers. Coaches pick a date and tap **Present** or **Absent** under each skier, with an optional note. It must:
+
+- work in the browser (no app-store app), including **with no cell signal** (practice is often out of coverage), and show clearly when it's offline
+- let multiple coaches (at most 8) sign in and see each other's changes in near real time
+- show **only first name + last initial**
+- use large, high-contrast text, readable without reading glasses. Names are the most prominent element; buttons are secondary
+- flag disagreements between coaches (e.g. both edited while offline) for review, instead of silently overwriting
+- write results to a Google Sheet
+
+## Architecture
+
+Plain static files, with no build step and no framework.
+
+| File | Role |
+|---|---|
+| `index.html` | Markup + all CSS. Black background, white text, sticky header that shrinks on scroll (`body.compact`). Loads `config.js?v=N` and `app.js?v=N`. |
+| `app.js` | All logic: Google sign-in, Sheets API reads/writes, offline queue, conflict detection, rendering. |
+| `config.js` | `CLIENT_ID`, spreadsheet IDs, ranges, poll interval. |
+| `sw.js` | Service worker: network-first for same-origin files, falls back to cache offline. |
+| `manifest.json`, `icon*.{svg,png}` | Add-to-home-screen support. |
+
+- **Auth:** Google Identity Services token client (`accounts.google.com/gsi/client`), scopes `spreadsheets openid email`. Access tokens last about 1 hour. Refreshing needs a user tap, because iOS blocks popups without a gesture, so the status bar turns into "Tap to reconnect". Coach email comes from `oauth2/v3/userinfo`.
+- **Google Cloud:** project "MS Attendance", OAuth consent in **Testing** mode with coaches added as test users; client type "Web application"; authorized JS origin `https://ahf1.github.io`.
+- **Storage:** `localStorage` keys prefixed `att:` (`roster`, `entries`, `queue`, `email`, `lastSync`).
+- **Sync:** `sync()` = push queued entries (`values:append`, RAW) then pull roster + full log. Runs on every edit, every `POLL_MS` (15 s) while visible, on `online`, and on `visibilitychange`.
+
+## Data: spreadsheet "MS Nordic Attendance Data"
+
+ID `1_W0lqtZ9oourD9iY4EsMRo0_HUYL6Zs_-u06YcbDg-o`, owned by the owner and shared with coaches as Editors.
+
+- **Roster** tab, `A:C` = First Name | Last Initial | Group (Green/Blue/White). It's protected, so only the owner can edit it. The app builds the display name and key `"First L."` from it.
+- **Attendance Log** tab, `A:H` = Entry ID | Entered At (ISO) | Practice Date (YYYY-MM-DD) | Skier ("First L.") | Status (`P`/`A`/blank) | Note | Coach (email) | Based On (comma-separated entry IDs). The whole tab is formatted as plain text.
+  - **Append-only.** Each tap is a new row holding the full state (status + note).
+  - `Based On` = the "head" entry IDs the coach saw when tapping.
+  - For one skier on one date, the **heads** are entries that no other entry is based on. Several heads that disagree = conflict, which shows in "Review differences". Resolving appends an entry based on all the heads. Current value = latest head.
+  - An online correction is based on the entry it corrects, so it is *not* a conflict.
+
+### Privacy rules (important)
+
+- This sheet deliberately holds **no last names or contact info**. The full roster lives in a separate contact-list spreadsheet owned by the head coach. The app must **never** read from or write to that file.
+- The owner pulls the log *into* the contact list with `IMPORTRANGE`. **Never** add an `IMPORTRANGE` in the other direction: once allowed, any editor of this sheet could import any column from the contact list.
+- Don't put student data in the repo. Spreadsheet and client IDs are fine to commit.
+- Don't add anything that refers to specific students or past events.
+
+## Status
+
+- Files deployed, and GitHub Pages is live.
+- **Open issue:** sign-in failed with `Error 401: invalid_client` ("The OAuth client was not found"). Likely causes, in order:
+  1. The browser served an old cached `config.js` with the placeholder ID (Pages sends `max-age=600`). Cache-busting (`?v=N` on the scripts) was added to address this. Check "error details" on the Google page for the `client_id` actually sent.
+  2. The client was newly created and hadn't propagated yet (minutes).
+  3. The ID doesn't match the client in Cloud Console (typo, wrong project, or the client was deleted).
+- Not yet verified end to end: sign-in, roster load, append to log, two-coach conflict flow, offline launch from the home screen on iOS Safari.
+- The offline display and the conflict/resolve logic were tested headlessly with seeded `localStorage`, and they work.
+
+## Possible next steps
+
+- Fix sign-in, then test on an iPhone: add to home screen, turn on airplane mode, relaunch, tap, reconnect, confirm rows land in the sheet.
+- Quality-of-life: filter by group (Green/Blue/White), "mark all unmarked as Absent", per-day summary.
+- Token refresh: the hourly reconnect tap is a known limitation of a client-only app. A backend would be needed to avoid it, and isn't worth it for now.
+
+## Conventions
+
+- Keep it dependency-free static files. Test locally with `python3 -m http.server`. Google sign-in only works on authorized origins, so add `http://localhost:8000` to the OAuth client for local testing.
+- **After changing any app file:** bump `VERSION` in `sw.js`, and bump the `?v=N` on `config.js` / `app.js` in `index.html` (keep N matching the `VERSION` number).
+- Ask the owner before changing the spreadsheet's structure or sharing.

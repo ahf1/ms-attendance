@@ -1,4 +1,4 @@
-// Settings for the attendance app. Fill these in during setup (see SETUP.md).
+// Settings for the attendance app. See CLAUDE.md for how this fits together.
 window.APP_CONFIG = {
   // Google OAuth "Web application" client ID from Google Cloud Console.
   CLIENT_ID: "1057508526857-b4di5rki0c838qlmqj9b3bqv152tqdkn.apps.googleusercontent.com",
