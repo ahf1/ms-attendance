@@ -1,7 +1,7 @@
 // Keeps the app's own files on the phone so it opens with no signal.
 // Bump VERSION whenever you change index.html, app.js or config.js
 // (and the matching ?v=N on the script tags in index.html).
-var VERSION = "att-v3";
+var VERSION = "att-v4";
 var FILES = ["./", "index.html", "app.js", "config.js", "manifest.json", "icon.svg", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
