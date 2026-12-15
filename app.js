@@ -78,7 +78,9 @@
     return {
       status: top.status || "", note: top.note || "", busTo: top.busTo || "", busFrom: top.busFrom || "",
       heads: heads, conflict: heads.some(function (h) { return !same(h, top); }),
-      pending: queue.some(function (q) { return q.date === d && q.skier === skier; })
+      pending: queue.some(function (q) { return q.date === d && q.skier === skier; }),
+      pendingSince: queue.filter(function (q) { return q.date === d && q.skier === skier; })
+        .reduce(function (m, q) { var t = Date.parse(q.at) || 0; return m && m < t ? m : t; }, 0)
     };
   }
   function conflicts() {
@@ -289,14 +291,15 @@
     a.className = ""; a.onclick = null; a.hidden = true; s.hidden = true;
     if (!online()) {
       a.hidden = false; a.className = "offline";
-      a.textContent = "OFFLINE – saved on this phone" + (send ? " (" + send + ")" : "");
+      a.textContent = n ? "OFFLINE – " + n + " waiting to send" : "OFFLINE – saved on this phone";
     } else if (needSignIn || !haveToken()) {
       a.hidden = false; a.className = "signin"; a.onclick = signIn;
       a.textContent = (email ? "Tap to reconnect" : "Tap to sign in with Google") + (send ? " – " + send : "");
     } else {
       s.hidden = false;
-      s.textContent = busy ? "Syncing…" : "✓ Online · synced " + (lastSync ? new Date(lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") + (send ? " · " + send : "");
+      s.textContent = "✓ Online · synced " + (lastSync ? new Date(lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") + (send && anyStuck() ? " · " + send : "");
     }
+    s.parentNode.hidden = s.hidden && !evError; // no empty strip under the header
   }
   function setTally(t) {
     var c = $("count"); c.innerHTML = "";
@@ -313,25 +316,37 @@
       box.appendChild(b);
     });
   }
+  // "Not sent" is shown only when it means something: offline, signed out, or stuck for a
+  // while. Online, taps send within a second, and flashing it on every tap was distracting.
+  var STUCK_MS = 20000;
+  function unsent(st) {
+    if (!st || !st.pending) return false;
+    return !online() || needSignIn || !haveToken() || Date.now() - st.pendingSince > STUCK_MS;
+  }
+  function anyStuck() {
+    var now = Date.now();
+    return queue.concat(evQueue).some(function (q) { return now - (Date.parse(q.at) || now) > STUCK_MS; });
+  }
   // One cached element per athlete; it's rebuilt only when what it shows has changed, so
   // background syncs don't touch the page (rebuilding it interrupted scrolling).
   var nodes = {};
   function skierNode(r) {
     var s = r.s, st = r.st, status = r.status;
     var sig = JSON.stringify([date, s.name, lvl(s), s.group, status, st ? st.note : "", r.busTo, r.busFrom,
-      !!(st && st.conflict), !!(st && st.pending), !!noteOpen[s.key]]);
+      !!(st && st.conflict), unsent(st), !!noteOpen[s.key]]);
     var c = nodes[s.key];
     if (c && c.sig === sig) return c.el;
     var d = el("div", "skier");
     var nm = el("div", "name", s.name);
     nm.appendChild(el("small", null, lvl(s) + (s.group ? " · " + s.group : "")));
+    if (unsent(st)) nm.appendChild(el("small", "unsent", "not sent"));
     d.appendChild(nm);
     var b = el("div", "btns");
     b.appendChild(mk("p" + (status === "P" ? " on" : ""), "Present", function () { edit(s.key, { status: status === "P" ? "" : "P" }); }));
     b.appendChild(mk("a" + (status === "A" ? " on" : ""), "Absent", function () { edit(s.key, { status: status === "A" ? "" : "A" }); }));
     b.appendChild(mk("note-btn", st && st.note ? "Note ✎" : "Note", function () { noteOpen[s.key] = !noteOpen[s.key]; render(); }));
     d.appendChild(b);
-    if (status !== "A") {
+    if (status === "P") { // bus choices only matter for athletes who are there
       var bus = el("div", "bus");
       bus.appendChild(mk(r.busTo ? "" : "off", r.busTo ? "Bus to ✓" : "No bus to", function () { edit(s.key, { busTo: r.busTo ? "N" : "" }); }));
       bus.appendChild(mk(r.busFrom ? "" : "off", r.busFrom ? "Bus back ✓" : "No bus back", function () { edit(s.key, { busFrom: r.busFrom ? "N" : "" }); }));
@@ -347,7 +362,6 @@
       d.appendChild(el("div", "meta", "Note: " + st.note));
     }
     if (st && st.conflict) d.appendChild(el("div", "meta flag", "⚠ Coaches disagree – tap Review differences"));
-    else if (st && st.pending) d.appendChild(el("div", "meta flag", "Not sent yet"));
     nodes[s.key] = { sig: sig, el: d };
     return d;
   }

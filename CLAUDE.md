@@ -10,7 +10,7 @@ The repo is public. Never put names of people, schools, teams or places in it, a
 
 ## What it is
 
-A phone-browser attendance app for middle school (MS) and high school (HS) skiers. Coaches pick a date and tap **Present** or **Absent** under each skier, with an optional note. Below that, smaller buttons mark an athlete as not riding the bus to and/or back from that day's event. Each date can have an event (type Practice/Race/Other, name, location). A filter shows All / MS / HS, and **Summary** shows the day's counts (total, by status, on bus at pickup and drop-off) and name lists, filterable by MS/HS. It must:
+A phone-browser attendance app for middle school (MS) and high school (HS) skiers. Coaches pick a date and tap **Present** or **Absent** under each skier, with an optional note. Once an athlete is marked Present, smaller buttons appear to mark them as not riding the bus to and/or back from that day's event. Each date can have an event (type Practice/Race/Other, name, location). A filter shows All / MS / HS, and **Summary** shows the day's counts (total, by status, on bus at pickup and drop-off) and name lists, filterable by MS/HS. It must:
 
 - work in the browser (no app-store app), including **with no cell signal** (practice is often out of coverage), and show clearly when it's offline
 - let multiple coaches (at most 8) sign in and see each other's changes in near real time
@@ -25,7 +25,7 @@ Plain static files, with no build step and no framework.
 
 | File | Role |
 |---|---|
-| `index.html` | Markup + all CSS. Black background, white text. A small sticky header (date row, All/MS/HS + counts, and offline/sign-in/conflict bars only when they need action); the event line and sync status scroll away with the list. Summary is a full-screen dialog with its own scrolling area. Loads `config.js?v=N` and `app.js?v=N`. |
+| `index.html` | Markup + all CSS. Black background, white text. A small sticky header: date row, the day's event (or "+ Add event details" in the same spot), All/MS/HS + counts, and offline/sign-in/conflict bars only when they need action. The online sync line scrolls away with the list. Summary is a full-screen dialog with its own scrolling area. Loads `config.js?v=N` and `app.js?v=N`. |
 | `app.js` | All logic: Google sign-in, Sheets API reads/writes, offline queue, conflict detection, rendering. |
 | `config.js` | `CLIENT_ID`, spreadsheet IDs, ranges, poll interval. |
 | `sw.js` | Service worker: network-first for same-origin files, falls back to cache offline. Only successful responses are cached, so an error page never replaces the offline copy. |
@@ -36,6 +36,7 @@ Plain static files, with no build step and no framework.
 - **Storage:** `localStorage` keys prefixed `att:` (`roster`, `entries`, `queue`, `events`, `evQueue`, `email`, `lastSync`, `level`).
 - **Sync:** `sync()` = push queued entries (`values:append`, RAW) then pull roster + full log. Runs on every edit, every `POLL_MS` (15 s) while visible, on `online`, and on `visibilitychange`.
 - **Rendering:** each athlete's element is cached and rebuilt only when what it shows changes; Summary redraws only when its content changes. Don't go back to rebuilding the whole list or calling `scrollTo` on each sync: on iPhones that stops scrolling mid-flick. Don't change the header's size on scroll either: that made it hard to reach the top.
+- **Quiet sync:** online, a tap sends within a second, so nothing on the page flashes for it. "not sent" (yellow, next to the name) and "N to send" appear only when offline, signed out, or stuck for over 20 s (`STUCK_MS`).
 
 ## Data: spreadsheet "MS Nordic Attendance Data"
 

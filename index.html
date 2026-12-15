@@ -49,15 +49,16 @@ header{position:sticky;top:0;background:#000;border-bottom:3px solid #fff;paddin
 #review{width:100%;margin-top:6px;font-size:18px;min-height:44px;background:var(--warn);color:#000;border-color:var(--warn)}
 
 /* Scrolls away with the list. */
-.info{padding:8px 12px;border-bottom:2px solid #555}
-.event{display:block;width:100%;text-align:left;font-size:19px;min-height:44px;padding:4px 10px;border-width:2px;border-color:#888}
+.info{padding:6px 12px;border-bottom:2px solid #555}
+.event{display:block;width:100%;margin-top:6px;text-align:left;font-size:18px;min-height:38px;padding:2px 10px;border-width:2px;border-color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .event.empty{color:#aaa;font-weight:600}
-#status{font-size:16px;color:var(--p);margin-top:6px}
+#status{font-size:16px;color:var(--p)}
 .evwarn{font-size:15px;color:var(--warn);margin-top:4px}
 
 .skier{border-bottom:2px solid #555;padding:10px 12px}
 .name{font-size:34px;font-weight:900;line-height:1.1;margin-bottom:6px}
 .name small{font-weight:600;font-size:16px;color:#bbb;margin-left:10px;vertical-align:middle}
+.name .unsent{color:var(--warn)}
 .btns{display:flex;gap:10px}
 .btns button{flex:1;font-size:19px;font-weight:700;min-height:46px;padding:6px;border-width:2px;border-color:#888;color:#ddd}
 .btns .note-btn{flex:0 0 auto;min-width:76px;font-size:17px}
@@ -122,6 +123,7 @@ dialog .save{background:#fff;color:#000}
     <button id="next" class="nav" type="button" aria-label="Next day">&rarr;</button>
     <button id="sumBtn" type="button">Summary</button>
   </div>
+  <button id="event" class="event" type="button"></button>
   <div class="row filt">
     <div class="seg" id="levels" role="group" aria-label="Show"></div>
     <div class="tally" id="count"></div>
@@ -130,7 +132,6 @@ dialog .save{background:#fff;color:#000}
   <button id="review" type="button" hidden>Review differences</button>
 </header>
 <div class="info">
-  <button id="event" class="event" type="button"></button>
   <div id="status"></div>
   <div class="evwarn" id="evwarn" hidden></div>
 </div>
@@ -142,7 +143,7 @@ dialog .save{background:#fff;color:#000}
 </div>
 <dialog id="dlg"></dialog>
 <dialog id="sum" class="sum"></dialog>
-<script src="config.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="config.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
