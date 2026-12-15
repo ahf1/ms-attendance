@@ -22,21 +22,25 @@ button{font:inherit;font-weight:800;border-radius:12px;border:3px solid #fff;bac
 
 /* Sticky header: date row + filter/tally row. Alerts appear only when they need action. */
 header{position:sticky;top:0;background:#000;border-bottom:3px solid #fff;padding:8px;z-index:5}
-.top .nav{flex:0 0 46px;padding:0;font-size:26px}
-.datebox{position:relative;flex:1;min-width:0;height:48px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;border-radius:12px;font-size:21px;font-weight:800;white-space:nowrap;overflow:hidden}
+.top .nav{flex:0 0 44px;padding:0;font-size:26px}
+.datebox{position:relative;flex:1;min-width:0;height:48px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;border-radius:12px;white-space:nowrap;overflow:hidden}
+#dateLabel{display:flex;flex-direction:column;align-items:center;line-height:1.05}
+#dateLabel small{font-size:14px;font-weight:700;color:#ccc}
+#dateLabel b{font-size:22px;font-weight:900}
+.datebox.today #dateLabel small{color:var(--p)}
 .datebox input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;font-size:16px;cursor:pointer;color-scheme:dark}
-#sumBtn{flex:0 0 auto;padding:0 10px;font-size:19px}
+#sumBtn{flex:0 0 auto;padding:0 10px;font-size:clamp(16px,5vw,19px)}
 .filt{margin-top:6px;justify-content:space-between}
 .seg{display:flex;flex:0 0 auto}
-.seg button{min-width:48px;min-height:44px;font-size:18px;padding:0 8px;border-width:2px;border-radius:0;border-color:#888;color:#ddd}
+.seg button{min-width:clamp(40px,12.5vw,48px);min-height:44px;font-size:18px;padding:0 8px;border-width:2px;border-radius:0;border-color:#888;color:#ddd}
 .seg button:first-child{border-radius:10px 0 0 10px}
 .seg button:last-child{border-radius:0 10px 10px 0}
 .seg button+button{border-left-width:0}
 .seg button.on{background:#fff;color:#000;border-color:#fff}
-.tally{display:flex;gap:4px;justify-content:flex-end}
-.tally span{display:flex;flex-direction:column;align-items:center;min-width:56px;line-height:1.05}
+.tally{display:flex;gap:4px;justify-content:flex-end;flex:1;min-width:0}
+.tally span{display:flex;flex-direction:column;align-items:center;flex:0 1 auto;min-width:44px;padding:0 2px;line-height:1.05}
 .tally b{font-size:25px;font-weight:900}
-.tally small{font-size:13px;font-weight:700;color:#ccc}
+.tally small{font-size:clamp(11px,3.5vw,13px);font-weight:700;color:#ccc}
 .tally .tp b{color:var(--p)}
 .tally .ta b{color:var(--a)}
 #alert{margin-top:6px;padding:6px 10px;border-radius:10px;font-size:18px;font-weight:800}
@@ -138,7 +142,7 @@ dialog .save{background:#fff;color:#000}
 </div>
 <dialog id="dlg"></dialog>
 <dialog id="sum" class="sum"></dialog>
-<script src="config.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

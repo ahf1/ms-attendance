@@ -28,7 +28,7 @@ Plain static files, with no build step and no framework.
 | `index.html` | Markup + all CSS. Black background, white text. A small sticky header (date row, All/MS/HS + counts, and offline/sign-in/conflict bars only when they need action); the event line and sync status scroll away with the list. Summary is a full-screen dialog with its own scrolling area. Loads `config.js?v=N` and `app.js?v=N`. |
 | `app.js` | All logic: Google sign-in, Sheets API reads/writes, offline queue, conflict detection, rendering. |
 | `config.js` | `CLIENT_ID`, spreadsheet IDs, ranges, poll interval. |
-| `sw.js` | Service worker: network-first for same-origin files, falls back to cache offline. |
+| `sw.js` | Service worker: network-first for same-origin files, falls back to cache offline. Only successful responses are cached, so an error page never replaces the offline copy. |
 | `manifest.json`, `icon*.{svg,png}` | Add-to-home-screen support. |
 
 - **Auth:** Google Identity Services token client (`accounts.google.com/gsi/client`), scopes `spreadsheets openid email`. Access tokens last about 1 hour. Refreshing needs a user tap, because iOS blocks popups without a gesture, so the status bar turns into "Tap to reconnect". Coach email comes from `oauth2/v3/userinfo`.

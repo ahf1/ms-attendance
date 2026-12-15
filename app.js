@@ -515,11 +515,15 @@
     body.scrollTop = y;
   }
 
-  function shortDay(d) { // "Tue Dec 15": short enough for the header on small phones
-    var p = d.split("-").map(Number), x = new Date(p[0], p[1] - 1, p[2]);
-    return x.toLocaleDateString([], { weekday: "short" }) + " " + x.toLocaleDateString([], { month: "short", day: "numeric" });
+  // Date button: small weekday (or "Today") over a big "Dec 15", so it fits narrow phones.
+  function setDate() {
+    var p = date.split("-").map(Number), x = new Date(p[0], p[1] - 1, p[2]), isToday = date === today();
+    var lab = $("dateLabel"); lab.innerHTML = "";
+    lab.appendChild(el("small", null, isToday ? "Today" : x.toLocaleDateString([], { weekday: "short" })));
+    lab.appendChild(el("b", null, x.toLocaleDateString([], { month: "short", day: "numeric" })));
+    lab.parentNode.classList.toggle("today", isToday);
+    $("date").value = date; noteOpen = {}; render();
   }
-  function setDate() { $("date").value = date; $("dateLabel").textContent = shortDay(date); noteOpen = {}; render(); }
 
   // ---------- wiring ----------
   $("date").onchange = function () { if (this.value) { date = this.value; setDate(); } };
