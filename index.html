@@ -15,31 +15,53 @@
 <style>
 :root{--p:#00e676;--a:#ff5252;--warn:#ffd600}
 *{box-sizing:border-box}
+html:has(dialog[open]){overflow:hidden}
 body{margin:0;background:#000;color:#fff;font:600 22px/1.3 system-ui,-apple-system,sans-serif;padding-bottom:20px}
-header{position:sticky;top:0;background:#000;border-bottom:3px solid #fff;padding:10px 12px;z-index:5}
-h1{font-size:20px;margin:0 0 6px}
-.row{display:flex;gap:8px;align-items:center}
-input[type=date]{font:inherit;font-size:22px;padding:6px 8px;background:#000;color:#fff;border:3px solid #fff;border-radius:10px;color-scheme:dark}
 button{font:inherit;font-weight:800;border-radius:12px;border:3px solid #fff;background:#000;color:#fff;padding:6px 14px;min-height:48px;cursor:pointer}
-#status{padding:5px 10px;border-radius:10px;font-size:18px;margin-top:6px;border:3px solid var(--p);color:var(--p)}
-#status.offline{background:var(--warn);color:#000;border-color:var(--warn)}
-#status.signin{background:#fff;color:#000;border-color:#fff;cursor:pointer}
-.count{font-size:18px;margin-top:4px}
+.row{display:flex;gap:6px;align-items:center}
+
+/* Sticky header: date row + filter/tally row. Alerts appear only when they need action. */
+header{position:sticky;top:0;background:#000;border-bottom:3px solid #fff;padding:8px;z-index:5}
+.top .nav{flex:0 0 46px;padding:0;font-size:26px}
+.datebox{position:relative;flex:1;min-width:0;height:48px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;border-radius:12px;font-size:21px;font-weight:800;white-space:nowrap;overflow:hidden}
+.datebox input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;font-size:16px;cursor:pointer;color-scheme:dark}
+#sumBtn{flex:0 0 auto;padding:0 10px;font-size:19px}
+.filt{margin-top:6px;justify-content:space-between}
+.seg{display:flex;flex:0 0 auto}
+.seg button{min-width:48px;min-height:44px;font-size:18px;padding:0 8px;border-width:2px;border-radius:0;border-color:#888;color:#ddd}
+.seg button:first-child{border-radius:10px 0 0 10px}
+.seg button:last-child{border-radius:0 10px 10px 0}
+.seg button+button{border-left-width:0}
+.seg button.on{background:#fff;color:#000;border-color:#fff}
+.tally{display:flex;gap:4px;justify-content:flex-end}
+.tally span{display:flex;flex-direction:column;align-items:center;min-width:56px;line-height:1.05}
+.tally b{font-size:25px;font-weight:900}
+.tally small{font-size:13px;font-weight:700;color:#ccc}
+.tally .tp b{color:var(--p)}
+.tally .ta b{color:var(--a)}
+#alert{margin-top:6px;padding:6px 10px;border-radius:10px;font-size:18px;font-weight:800}
+#alert.offline{background:var(--warn);color:#000}
+#alert.signin{background:#fff;color:#000;cursor:pointer}
 #review{width:100%;margin-top:6px;font-size:18px;min-height:44px;background:var(--warn);color:#000;border-color:var(--warn)}
-header,header *{transition:all .15s}
-body.compact header{padding:4px 10px}
-body.compact h1,body.compact .count{display:none}
-body.compact input[type=date]{font-size:17px;padding:3px 6px;border-width:2px}
-body.compact header .row button{min-height:34px;padding:2px 10px;border-width:2px}
-body.compact #status{font-size:14px;padding:2px 8px;margin-top:4px;border-width:2px}
-.skier{border-bottom:2px solid #555;padding:12px}
-.name{font-size:36px;font-weight:900;line-height:1.1;margin-bottom:8px}
+
+/* Scrolls away with the list. */
+.info{padding:8px 12px;border-bottom:2px solid #555}
+.event{display:block;width:100%;text-align:left;font-size:19px;min-height:44px;padding:4px 10px;border-width:2px;border-color:#888}
+.event.empty{color:#aaa;font-weight:600}
+#status{font-size:16px;color:var(--p);margin-top:6px}
+.evwarn{font-size:15px;color:var(--warn);margin-top:4px}
+
+.skier{border-bottom:2px solid #555;padding:10px 12px}
+.name{font-size:34px;font-weight:900;line-height:1.1;margin-bottom:6px}
 .name small{font-weight:600;font-size:16px;color:#bbb;margin-left:10px;vertical-align:middle}
 .btns{display:flex;gap:10px}
-.btns button{flex:1;font-size:19px;font-weight:700;min-height:46px;padding:8px 6px;border-width:2px;border-color:#888;color:#ddd}
+.btns button{flex:1;font-size:19px;font-weight:700;min-height:46px;padding:6px;border-width:2px;border-color:#888;color:#ddd}
 .btns .note-btn{flex:0 0 auto;min-width:76px;font-size:17px}
 .btns .p.on{background:var(--p);color:#000;border-color:var(--p)}
 .btns .a.on{background:var(--a);color:#000;border-color:var(--a)}
+.bus{display:flex;gap:10px;margin-top:8px}
+.bus button{flex:1;font-size:15px;font-weight:600;min-height:38px;padding:4px 6px;border-width:1px;border-color:#666;color:#aaa}
+.bus button.off{border:2px solid var(--warn);color:var(--warn)}
 .note{margin-top:8px;width:100%;font:inherit;font-size:22px;padding:10px;background:#000;color:#fff;border:3px solid #fff;border-radius:10px}
 .meta{font-size:16px;color:#bbb;margin-top:4px}
 .flag{color:var(--warn)}
@@ -47,36 +69,28 @@ body.compact #status{font-size:14px;padding:2px 8px;margin-top:4px;border-width:
 .foot{padding:16px 12px;display:flex;flex-direction:column;gap:10px}
 .foot button{width:100%;font-size:18px;border-width:2px;border-color:#888;color:#ddd}
 .foot .small{font-size:15px;color:#999;font-weight:500}
-dialog{background:#000;color:#fff;border:4px solid var(--warn);border-radius:14px;max-width:560px;width:95%;font-size:20px}
+
+dialog{background:#000;color:#fff;border:4px solid var(--warn);border-radius:14px;max-width:560px;width:95%;font-size:20px;overscroll-behavior:contain}
 dialog::backdrop{background:rgba(0,0,0,.8)}
 .conf{border:2px solid #fff;border-radius:12px;padding:10px;margin:10px 0}
 .conf .who{font-size:28px;font-weight:900}
 .conf button{width:100%;margin-top:8px;font-size:18px;text-align:left}
-.event{display:block;width:100%;margin-top:6px;text-align:left;font-size:18px;min-height:40px;padding:4px 10px;border-width:2px;border-color:#888}
-.event.empty{color:#aaa;font-weight:600}
-.filt{margin-top:6px}
-.seg{display:flex;flex:1}
-.seg button{flex:1;min-height:40px;font-size:18px;padding:2px 6px;border-width:2px;border-radius:0;border-color:#888;color:#ddd}
-.seg button:first-child{border-radius:10px 0 0 10px}
-.seg button:last-child{border-radius:0 10px 10px 0}
-.seg button+button{border-left-width:0}
-.seg button.on{background:#fff;color:#000;border-color:#fff}
-#sumBtn{min-height:40px;font-size:18px;padding:2px 12px;border-width:2px}
-.evwarn{font-size:15px;color:var(--warn);margin-top:4px}
-body.compact .event,body.compact .evwarn{display:none}
-body.compact .seg button,body.compact #sumBtn{min-height:32px;font-size:15px}
-.bus{display:flex;gap:10px;margin-top:8px}
-.bus button{flex:1;font-size:15px;font-weight:600;min-height:38px;padding:4px 6px;border-width:1px;border-color:#666;color:#aaa}
-.bus button.off{border:2px solid var(--warn);color:var(--warn)}
 .form label{display:block;margin:10px 0;font-size:18px}
 .form input,.form select{display:block;width:100%;margin-top:4px;font:inherit;font-size:22px;padding:8px;background:#000;color:#fff;border:3px solid #fff;border-radius:10px;color-scheme:dark}
 dialog .row button{flex:1}
 dialog .save{background:#fff;color:#000}
-.sum{max-width:720px;width:97%;max-height:94vh;border-color:#fff;padding:12px}
-.sumtop{justify-content:space-between}
-.sumtop h2{margin:0}
-.sumday{font-size:18px;color:#ddd;margin:6px 0 10px}
-.counts{width:100%;border-collapse:collapse;margin:12px 0 4px}
+
+/* Summary: full screen, fixed top bar, one scrolling area below it. */
+.sum{position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden}
+.sum[open]{display:flex;flex-direction:column}
+.sumhead{flex:0 0 auto;padding:8px;border-bottom:3px solid #fff}
+.sumhead h2{margin:0;font-size:24px;flex:1;min-width:0}
+.sumhead h2 small{display:block;font-size:16px;color:#ccc;font-weight:600}
+.sumhead .close{flex:0 0 auto;padding:0 18px;align-self:flex-start}
+.sumhead .seg{margin-top:6px}
+.sumhead .seg button{min-width:72px}
+.sumbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 12px 40px}
+.counts{width:100%;border-collapse:collapse;margin:8px 0 4px}
 .counts th{text-align:left;font-weight:600;padding:6px 4px;border-bottom:1px solid #444}
 .counts th small{display:block;font-size:14px;color:#aaa;font-weight:500}
 .counts td{text-align:right;font-size:30px;font-weight:900;padding:6px 4px;border-bottom:1px solid #444}
@@ -98,19 +112,24 @@ dialog .save{background:#fff;color:#000}
 </head>
 <body>
 <header>
-  <h1>Nordic Attendance</h1>
-  <div class="row">
-    <button id="prev" aria-label="Previous day">&larr;</button>
-    <input type="date" id="date" aria-label="Practice date">
-    <button id="next" aria-label="Next day">&rarr;</button>
+  <div class="row top">
+    <button id="prev" class="nav" type="button" aria-label="Previous day">&larr;</button>
+    <label class="datebox"><span id="dateLabel"></span><input type="date" id="date" aria-label="Practice date"></label>
+    <button id="next" class="nav" type="button" aria-label="Next day">&rarr;</button>
+    <button id="sumBtn" type="button">Summary</button>
   </div>
-  <button id="event" class="event" type="button"></button>
-  <div class="row filt"><div class="seg" id="levels" role="group" aria-label="Show"></div><button id="sumBtn" type="button">Summary</button></div>
-  <div id="status" role="status">Starting…</div>
-  <div class="count" id="count"></div>
-  <div class="evwarn" id="evwarn" hidden></div>
-  <button id="review" hidden>Review differences</button>
+  <div class="row filt">
+    <div class="seg" id="levels" role="group" aria-label="Show"></div>
+    <div class="tally" id="count"></div>
+  </div>
+  <div id="alert" role="status" hidden></div>
+  <button id="review" type="button" hidden>Review differences</button>
 </header>
+<div class="info">
+  <button id="event" class="event" type="button"></button>
+  <div id="status"></div>
+  <div class="evwarn" id="evwarn" hidden></div>
+</div>
 <main id="list"><div class="msg">Loading…</div></main>
 <div class="foot">
   <button id="refresh">Refresh now</button>
@@ -119,7 +138,7 @@ dialog .save{background:#fff;color:#000}
 </div>
 <dialog id="dlg"></dialog>
 <dialog id="sum" class="sum"></dialog>
-<script src="config.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

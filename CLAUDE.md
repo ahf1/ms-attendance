@@ -25,7 +25,7 @@ Plain static files, with no build step and no framework.
 
 | File | Role |
 |---|---|
-| `index.html` | Markup + all CSS. Black background, white text, sticky header that shrinks on scroll (`body.compact`). Loads `config.js?v=N` and `app.js?v=N`. |
+| `index.html` | Markup + all CSS. Black background, white text. A small sticky header (date row, All/MS/HS + counts, and offline/sign-in/conflict bars only when they need action); the event line and sync status scroll away with the list. Summary is a full-screen dialog with its own scrolling area. Loads `config.js?v=N` and `app.js?v=N`. |
 | `app.js` | All logic: Google sign-in, Sheets API reads/writes, offline queue, conflict detection, rendering. |
 | `config.js` | `CLIENT_ID`, spreadsheet IDs, ranges, poll interval. |
 | `sw.js` | Service worker: network-first for same-origin files, falls back to cache offline. |
@@ -35,6 +35,7 @@ Plain static files, with no build step and no framework.
 - **Google Cloud:** project "MS Attendance", OAuth consent in **Testing** mode with coaches added as test users; client type "Web application"; authorized JS origin `https://ahf1.github.io`.
 - **Storage:** `localStorage` keys prefixed `att:` (`roster`, `entries`, `queue`, `events`, `evQueue`, `email`, `lastSync`, `level`).
 - **Sync:** `sync()` = push queued entries (`values:append`, RAW) then pull roster + full log. Runs on every edit, every `POLL_MS` (15 s) while visible, on `online`, and on `visibilitychange`.
+- **Rendering:** each athlete's element is cached and rebuilt only when what it shows changes; Summary redraws only when its content changes. Don't go back to rebuilding the whole list or calling `scrollTo` on each sync: on iPhones that stops scrolling mid-flick. Don't change the header's size on scroll either: that made it hard to reach the top.
 
 ## Data: spreadsheet "MS Nordic Attendance Data"
 

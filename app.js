@@ -285,17 +285,25 @@
 
   // ---------- rendering ----------
   function setStatus() {
-    var s = $("status"), n = queue.length + evQueue.length;
-    s.className = ""; s.onclick = null;
+    var a = $("alert"), s = $("status"), n = queue.length + evQueue.length, send = n ? n + " to send" : "";
+    a.className = ""; a.onclick = null; a.hidden = true; s.hidden = true;
     if (!online()) {
-      s.className = "offline";
-      s.textContent = "OFFLINE – saved on this phone" + (n ? " (" + n + " to send)" : "");
+      a.hidden = false; a.className = "offline";
+      a.textContent = "OFFLINE – saved on this phone" + (send ? " (" + send + ")" : "");
     } else if (needSignIn || !haveToken()) {
-      s.className = "signin"; s.onclick = signIn;
-      s.textContent = (email ? "Tap to reconnect" : "Tap to sign in with Google") + (n ? " – " + n + " to send" : "");
+      a.hidden = false; a.className = "signin"; a.onclick = signIn;
+      a.textContent = (email ? "Tap to reconnect" : "Tap to sign in with Google") + (send ? " – " + send : "");
     } else {
-      s.textContent = busy ? "Syncing…" : "Online – synced " + (lastSync ? new Date(lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") + (n ? " (" + n + " to send)" : "");
+      s.hidden = false;
+      s.textContent = busy ? "Syncing…" : "✓ Online · synced " + (lastSync ? new Date(lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") + (send ? " · " + send : "");
     }
+  }
+  function setTally(t) {
+    var c = $("count"); c.innerHTML = "";
+    if (!t) return;
+    [["tp", t.P, "Present"], ["ta", t.A, "Absent"], ["tu", t.U, "Unmarked"]].forEach(function (x) {
+      var sp = el("span", x[0]); sp.appendChild(el("b", null, String(x[1]))); sp.appendChild(el("small", null, x[2])); c.appendChild(sp);
+    });
   }
   function setLevelButtons(box, cur, fn) {
     box.innerHTML = "";
@@ -305,60 +313,70 @@
       box.appendChild(b);
     });
   }
+  // One cached element per athlete; it's rebuilt only when what it shows has changed, so
+  // background syncs don't touch the page (rebuilding it interrupted scrolling).
+  var nodes = {};
+  function skierNode(r) {
+    var s = r.s, st = r.st, status = r.status;
+    var sig = JSON.stringify([date, s.name, lvl(s), s.group, status, st ? st.note : "", r.busTo, r.busFrom,
+      !!(st && st.conflict), !!(st && st.pending), !!noteOpen[s.key]]);
+    var c = nodes[s.key];
+    if (c && c.sig === sig) return c.el;
+    var d = el("div", "skier");
+    var nm = el("div", "name", s.name);
+    nm.appendChild(el("small", null, lvl(s) + (s.group ? " · " + s.group : "")));
+    d.appendChild(nm);
+    var b = el("div", "btns");
+    b.appendChild(mk("p" + (status === "P" ? " on" : ""), "Present", function () { edit(s.key, { status: status === "P" ? "" : "P" }); }));
+    b.appendChild(mk("a" + (status === "A" ? " on" : ""), "Absent", function () { edit(s.key, { status: status === "A" ? "" : "A" }); }));
+    b.appendChild(mk("note-btn", st && st.note ? "Note ✎" : "Note", function () { noteOpen[s.key] = !noteOpen[s.key]; render(); }));
+    d.appendChild(b);
+    if (status !== "A") {
+      var bus = el("div", "bus");
+      bus.appendChild(mk(r.busTo ? "" : "off", r.busTo ? "Bus to ✓" : "No bus to", function () { edit(s.key, { busTo: r.busTo ? "N" : "" }); }));
+      bus.appendChild(mk(r.busFrom ? "" : "off", r.busFrom ? "Bus back ✓" : "No bus back", function () { edit(s.key, { busFrom: r.busFrom ? "N" : "" }); }));
+      d.appendChild(bus);
+    }
+    if (noteOpen[s.key]) {
+      var t = el("input", "note"); t.type = "text"; t.placeholder = "Note for this day";
+      t.value = st ? st.note : ""; t.dataset.key = s.key;
+      t.onchange = function () { edit(s.key, { note: t.value.trim() }); };
+      t.onblur = function () { setTimeout(render, 0); };
+      d.appendChild(t);
+    } else if (st && st.note) {
+      d.appendChild(el("div", "meta", "Note: " + st.note));
+    }
+    if (st && st.conflict) d.appendChild(el("div", "meta flag", "⚠ Coaches disagree – tap Review differences"));
+    else if (st && st.pending) d.appendChild(el("div", "meta flag", "Not sent yet"));
+    nodes[s.key] = { sig: sig, el: d };
+    return d;
+  }
+  function setChildren(box, want) {
+    for (var i = 0; i < want.length; i++) if (box.children[i] !== want[i]) box.insertBefore(want[i], box.children[i] || null);
+    while (box.children.length > want.length) box.removeChild(box.lastChild);
+  }
   function render() {
     setStatus();
     $("who").textContent = email ? "Signed in as " + email : "";
     var c = conflicts();
     $("review").hidden = !c.length;
     $("review").textContent = "Review differences (" + c.length + ")";
-    var ev = eventFor(date), et = eventText(ev);
-    $("event").textContent = et ? et + "  ✎" : "+ Add event (name, type, location)";
+    var et = eventText(eventFor(date));
+    $("event").textContent = et ? et + "  ✎" : "+ Add event details";
     $("event").classList.toggle("empty", !et);
     $("evwarn").hidden = !evError; $("evwarn").textContent = evError;
     setLevelButtons($("levels"), level, function (l) { level = l; LS.set("level", l); render(); });
     if ($("sum").open) renderSummary();
     var list = $("list");
     if (!roster.length) {
-      list.innerHTML = "";
-      list.appendChild(el("div", "msg", online() ? "Sign in (button above) to load the roster." : "No roster on this phone yet. Open the app once with signal and sign in."));
-      $("count").textContent = ""; return;
+      setChildren(list, [el("div", "msg", online() ? "Sign in (button above) to load the roster." : "No roster on this phone yet. Open the app once with signal and sign in.")]);
+      setTally(null); return;
     }
-    var focused = document.activeElement && document.activeElement.classList.contains("note") ? document.activeElement.dataset.key : null;
+    var rows = dayRows(date, level);
+    setTally(tally(rows));
+    var focused = document.activeElement && document.activeElement.classList.contains("note");
     if (focused) return; // don't rebuild under someone's typing
-    var rows = dayRows(date, level), t = tally(rows), frag = document.createDocumentFragment();
-    rows.forEach(function (r) {
-      var s = r.s, st = r.st, status = r.status;
-      var d = el("div", "skier");
-      var nm = el("div", "name", s.name);
-      nm.appendChild(el("small", null, lvl(s) + (s.group ? " · " + s.group : "")));
-      d.appendChild(nm);
-      var b = el("div", "btns");
-      b.appendChild(mk("p" + (status === "P" ? " on" : ""), "Present", function () { edit(s.key, { status: status === "P" ? "" : "P" }); }));
-      b.appendChild(mk("a" + (status === "A" ? " on" : ""), "Absent", function () { edit(s.key, { status: status === "A" ? "" : "A" }); }));
-      b.appendChild(mk("note-btn", st && st.note ? "Note ✎" : "Note", function () { noteOpen[s.key] = !noteOpen[s.key]; render(); }));
-      d.appendChild(b);
-      if (status !== "A") {
-        var bus = el("div", "bus");
-        bus.appendChild(mk(r.busTo ? "" : "off", r.busTo ? "Bus to ✓" : "No bus to", function () { edit(s.key, { busTo: r.busTo ? "N" : "" }); }));
-        bus.appendChild(mk(r.busFrom ? "" : "off", r.busFrom ? "Bus back ✓" : "No bus back", function () { edit(s.key, { busFrom: r.busFrom ? "N" : "" }); }));
-        d.appendChild(bus);
-      }
-      if (noteOpen[s.key]) {
-        var t2 = el("input", "note"); t2.type = "text"; t2.placeholder = "Note for this day";
-        t2.value = st ? st.note : ""; t2.dataset.key = s.key;
-        t2.onchange = function () { edit(s.key, { note: t2.value.trim() }); };
-        t2.onblur = function () { setTimeout(render, 0); };
-        d.appendChild(t2);
-      } else if (st && st.note) {
-        d.appendChild(el("div", "meta", "Note: " + st.note));
-      }
-      if (st && st.conflict) d.appendChild(el("div", "meta flag", "⚠ Coaches disagree – tap Review differences"));
-      else if (st && st.pending) d.appendChild(el("div", "meta flag", "Not sent yet"));
-      frag.appendChild(d);
-    });
-    if (!rows.length) frag.appendChild(el("div", "msg", "No " + level + " athletes on the roster."));
-    var y = window.scrollY; list.innerHTML = ""; list.appendChild(frag); window.scrollTo(0, y);
-    $("count").textContent = (level === "All" ? "" : level + ": ") + "Present " + t.P + " · Absent " + t.A + " · Not marked " + t.U;
+    setChildren(list, rows.length ? rows.map(skierNode) : [el("div", "msg", "No " + level + " athletes on the roster.")]);
   }
 
   // ---------- review differences ----------
@@ -406,8 +424,8 @@
   }
 
   // ---------- summary ----------
-  var sumLevel = "All", sumSort = "name", sumQuery = "", sumOpen = {};
-  function openSummary() { sumLevel = level; renderSummary(); if (!$("sum").open) $("sum").showModal(); }
+  var sumLevel = "All", sumSort = "name", sumQuery = "", sumOpen = {}, sumSig = "";
+  function openSummary() { sumLevel = level; sumSig = ""; renderSummary(); if (!$("sum").open) $("sum").showModal(); $("sumBody").scrollTop = 0; }
   function nameLine(r) { return r.s.name + " (" + lvl(r.s) + ")"; }
   function group(box, key, title, rows) {
     var det = el("details", "grp"); det.open = !!sumOpen[key];
@@ -442,17 +460,24 @@
   function renderSummary() {
     var sum = $("sum");
     if (sum.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return; // typing in search
-    var y = sum.scrollTop; sum.innerHTML = "";
-    var top = el("div", "row sumtop");
-    top.appendChild(el("h2", null, "Summary"));
+    var rows = dayRows(date, sumLevel), t = tally(rows), et = eventText(eventFor(date));
+    var sig = JSON.stringify([date, sumLevel, sumSort, et, rows.map(function (r) { return [r.s.key, lvl(r.s), r.status, r.busTo, r.busFrom]; })]);
+    if (sig === sumSig) return; // nothing changed: leave the screen (and its scroll) alone
+    sumSig = sig;
+    var y = $("sumBody") ? $("sumBody").scrollTop : 0;
+    sum.innerHTML = "";
+
+    var head = el("div", "sumhead"), top = el("div", "row");
+    var h = el("h2", null, "Summary"); h.appendChild(el("small", null, dayLabel(date) + (et ? " – " + et : "")));
+    top.appendChild(h);
     top.appendChild(mk("close", "Close", function () { sum.close(); }));
-    sum.appendChild(top);
-    sum.appendChild(el("div", "sumday", dayLabel(date) + (eventText(eventFor(date)) ? " – " + eventText(eventFor(date)) : "")));
+    head.appendChild(top);
     var lv = el("div", "seg");
     setLevelButtons(lv, sumLevel, function (l) { sumLevel = l; renderSummary(); });
-    sum.appendChild(lv);
+    head.appendChild(lv);
+    sum.appendChild(head);
 
-    var rows = dayRows(date, sumLevel), t = tally(rows);
+    var body = el("div", "sumbody"); body.id = "sumBody";
     var tb = el("table", "counts");
     [["Athletes" + (sumLevel === "All" ? "" : " (" + sumLevel + ")"), t.total],
      ["Present", t.P], ["Absent", t.A], ["Not marked", t.U],
@@ -463,16 +488,14 @@
       if (x[2]) th.appendChild(el("small", null, x[2]));
       tr.appendChild(th); tr.appendChild(el("td", null, String(x[1]))); tb.appendChild(tr);
     });
-    sum.appendChild(tb);
-    sum.appendChild(el("div", "small", "Bus counts include only athletes marked Present."));
+    body.appendChild(tb);
+    body.appendChild(el("div", "small", "Bus counts include only athletes marked Present."));
 
-    var g = el("div");
-    group(g, "P", "Attending", rows.filter(function (r) { return r.status === "P"; }));
-    group(g, "A", "Not attending", rows.filter(function (r) { return r.status === "A"; }));
-    group(g, "U", "Not marked", rows.filter(function (r) { return !r.status; }));
-    group(g, "to", "Riding bus to", rows.filter(function (r) { return r.status === "P" && r.busTo; }));
-    group(g, "from", "Riding bus back", rows.filter(function (r) { return r.status === "P" && r.busFrom; }));
-    sum.appendChild(g);
+    group(body, "P", "Attending", rows.filter(function (r) { return r.status === "P"; }));
+    group(body, "A", "Not attending", rows.filter(function (r) { return r.status === "A"; }));
+    group(body, "U", "Not marked", rows.filter(function (r) { return !r.status; }));
+    group(body, "to", "Riding bus to", rows.filter(function (r) { return r.status === "P" && r.busTo; }));
+    group(body, "from", "Riding bus back", rows.filter(function (r) { return r.status === "P" && r.busFrom; }));
 
     var det = el("details", "grp"); det.open = !!sumOpen.full;
     det.ontoggle = function () { sumOpen.full = det.open; };
@@ -483,18 +506,25 @@
     search.oninput = function () { sumQuery = search.value; fillFull(box, rows); };
     tools.appendChild(search);
     tools.appendChild(el("span", "small", "Sort:"));
-    [["name", "Name"], ["level", "HS/MS"]].forEach(function (s) {
-      tools.appendChild(mk(sumSort === s[0] ? "on" : "", s[1], function () { sumSort = s[0]; renderSummary(); }));
+    [["name", "Name"], ["level", "HS/MS"]].forEach(function (x) {
+      tools.appendChild(mk(sumSort === x[0] ? "on" : "", x[1], function () { sumSort = x[0]; renderSummary(); }));
     });
     det.appendChild(tools); det.appendChild(box); fillFull(box, rows);
-    sum.appendChild(det);
-    sum.scrollTop = y;
+    body.appendChild(det);
+    sum.appendChild(body);
+    body.scrollTop = y;
   }
 
-  function setDate() { $("date").value = date; noteOpen = {}; render(); }
+  function shortDay(d) { // "Tue Dec 15": short enough for the header on small phones
+    var p = d.split("-").map(Number), x = new Date(p[0], p[1] - 1, p[2]);
+    return x.toLocaleDateString([], { weekday: "short" }) + " " + x.toLocaleDateString([], { month: "short", day: "numeric" });
+  }
+  function setDate() { $("date").value = date; $("dateLabel").textContent = shortDay(date); noteOpen = {}; render(); }
 
   // ---------- wiring ----------
   $("date").onchange = function () { if (this.value) { date = this.value; setDate(); } };
+  // Phones open the date picker on tap; desktop browsers need asking.
+  $("date").onclick = function () { try { if (this.showPicker && !matchMedia("(pointer: coarse)").matches) this.showPicker(); } catch (e) {} };
   $("prev").onclick = function () { shift(-1); };
   $("next").onclick = function () { shift(1); };
   $("review").onclick = openReview;
@@ -505,8 +535,6 @@
     if (token && window.google && google.accounts) google.accounts.oauth2.revoke(token, function () {});
     token = null; email = ""; LS.set("email", ""); needSignIn = true; render();
   };
-  var compact = false;
-  window.addEventListener("scroll", function () { var c = window.scrollY > 30; if (c !== compact) { compact = c; document.body.classList.toggle("compact", c); } }, { passive: true });
   window.addEventListener("online", function () { netOk = true; render(); sync(); });
   window.addEventListener("offline", function () { render(); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) sync(); });
