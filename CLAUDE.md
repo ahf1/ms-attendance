@@ -31,7 +31,10 @@ Plain static files, with no build step and no framework.
 | `sw.js` | Service worker: network-first for same-origin files, falls back to cache offline. Only successful responses are cached, so an error page never replaces the offline copy. |
 | `manifest.json`, `icon*.{svg,png}` | Add-to-home-screen support. |
 
-- **Auth:** Google Identity Services token client (`accounts.google.com/gsi/client`), scopes `spreadsheets openid email`. Access tokens last about 1 hour. Refreshing needs a user tap, because iOS blocks popups without a gesture, so the status bar turns into "Tap to reconnect". Coach email comes from `oauth2/v3/userinfo`.
+- **Auth:** Google Identity Services token client (`accounts.google.com/gsi/client`), scopes `spreadsheets openid email`. Access tokens last about 1 hour. Refreshing needs a user tap, because iOS blocks popups without a gesture. Coach email comes from `oauth2/v3/userinfo`.
+  - The token client is created as soon as the Google script loads (`initClient`), so a tap can request a token synchronously, inside the gesture.
+  - **Auto-reconnect:** a capture-phase click listener (`autoReconnect`) renews the token on any tap (Present, Absent, bus, date arrows…) once a coach has signed in before and the token has expired or has under 5 minutes left. It tries at most once a minute and skips the alert bar, Refresh and Sign out buttons (they sign in themselves).
+  - **Unsent banner:** when taps are queued and sign-in has lapsed, the alert bar turns red: "⚠ N taps NOT SENT – tap here to send". It also turns red ("tap here to retry") when signed in but taps have been stuck for over `STUCK_MS`. With nothing queued, it stays the white "Tap to reconnect".
 - **Google Cloud:** project "MS Attendance", OAuth consent in **Testing** mode with coaches added as test users; client type "Web application"; authorized JS origin `https://ahf1.github.io`.
 - **Storage:** `localStorage` keys prefixed `att:` (`roster`, `entries`, `queue`, `events`, `evQueue`, `email`, `lastSync`, `level`).
 - **Sync:** `sync()` = push queued entries (`values:append`, RAW) then pull roster + full log. Runs on every edit, every `POLL_MS` (15 s) while visible, on `online`, and on `visibilitychange`.
@@ -72,7 +75,7 @@ ID `1_W0lqtZ9oourD9iY4EsMRo0_HUYL6Zs_-u06YcbDg-o`, owned by the owner and shared
 
 - Fix sign-in, then test on an iPhone: add to home screen, turn on airplane mode, relaunch, tap, reconnect, confirm rows land in the sheet.
 - Quality-of-life: filter by group (Green/Blue/White), "mark all unmarked as Absent".
-- Token refresh: the hourly reconnect tap is a known limitation of a client-only app. A backend would be needed to avoid it, and isn't worth it for now.
+- Token refresh: auto-reconnect on the next tap covers most of the hourly expiry. Sign-ins lasting days would need a small backend (e.g. Apps Script holding a refresh token); not worth it unless auto-reconnect falls short. Not yet verified: whether Google's sign-in window behaves in an iOS home-screen (standalone) app.
 
 ## Conventions
 
