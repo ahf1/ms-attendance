@@ -141,23 +141,50 @@
     });
     return gisLoading;
   }
+  // Sign-in has to start inside a tap (iPhones block the Google window otherwise), so the
+  // token client is set up as soon as Google's script loads; a tap can then ask for a token
+  // straight away instead of after an async step.
+  var authPending = false, lastAutoAuth = 0;
+  function initClient() {
+    if (tokenClient || !(window.google && google.accounts && google.accounts.oauth2)) return tokenClient;
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: C.CLIENT_ID, scope: SCOPE,
+      callback: function (r) {
+        authPending = false;
+        if (r && r.access_token) {
+          token = r.access_token; tokenExp = Date.now() + (r.expires_in - 120) * 1000; needSignIn = false;
+          whoAmI().then(sync);
+        } else { needSignIn = true; render(); }
+      },
+      error_callback: function () { authPending = false; needSignIn = !haveToken(); render(); }
+    });
+    return tokenClient;
+  }
+  function requestToken() {
+    authPending = true;
+    tokenClient.requestAccessToken({ prompt: email ? "" : "select_account", login_hint: email || undefined });
+  }
   function signIn() {
     if (!online()) { render(); return; }
-    loadGis().then(function () {
-      if (!tokenClient) {
-        tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: C.CLIENT_ID, scope: SCOPE,
-          callback: function (r) {
-            if (r && r.access_token) {
-              token = r.access_token; tokenExp = Date.now() + (r.expires_in - 120) * 1000; needSignIn = false;
-              whoAmI().then(sync);
-            } else { needSignIn = true; render(); }
-          },
-          error_callback: function () { needSignIn = true; render(); }
-        });
-      }
-      tokenClient.requestAccessToken({ prompt: email ? "" : "select_account", login_hint: email || undefined });
-    }).catch(function () { netOk = false; render(); });
+    if (initClient()) { requestToken(); return; }
+    loadGis().then(function () { if (initClient()) requestToken(); })
+      .catch(function () { netOk = false; render(); });
+  }
+  // Improvement 1: reconnect on the coach's next tap. Google sign-in lasts about an hour and
+  // can only be renewed during a tap, so any tap (Present, Absent, a bus button, the date
+  // arrows...) renews it when it has expired or is about to. Google's window usually opens
+  // and closes by itself. Tried at most once a minute so a declined sign-in doesn't nag.
+  var RENEW_BEFORE_MS = 5 * 60 * 1000, AUTO_GAP_MS = 60 * 1000;
+  function autoReconnect(e) {
+    if (!email || authPending || !online()) return;          // first sign-in stays a deliberate tap
+    if (haveToken() && tokenExp - Date.now() > RENEW_BEFORE_MS) return;
+    if (Date.now() - lastAutoAuth < AUTO_GAP_MS) return;
+    var t = e.target;
+    if (!t || !t.closest || !t.closest("button, input, select, label")) return;
+    if (t.closest("#alert, #signout, #refresh")) return;     // these sign in on their own
+    if (!initClient()) { loadGis().then(initClient).catch(function () {}); return; }
+    lastAutoAuth = Date.now();
+    requestToken();
   }
   function haveToken() { return token && Date.now() < tokenExp; }
   function whoAmI() {
@@ -288,13 +315,24 @@
   // ---------- rendering ----------
   function setStatus() {
     var a = $("alert"), s = $("status"), n = queue.length + evQueue.length, send = n ? n + " to send" : "";
+    var taps = n + (n === 1 ? " tap" : " taps");
     a.className = ""; a.onclick = null; a.hidden = true; s.hidden = true;
     if (!online()) {
       a.hidden = false; a.className = "offline";
-      a.textContent = n ? "OFFLINE – " + n + " waiting to send" : "OFFLINE – saved on this phone";
+      a.textContent = n ? "OFFLINE – " + taps + " saved on this phone, will send when there's signal" : "OFFLINE – saved on this phone";
     } else if (needSignIn || !haveToken()) {
-      a.hidden = false; a.className = "signin"; a.onclick = signIn;
-      a.textContent = (email ? "Tap to reconnect" : "Tap to sign in with Google") + (send ? " – " + send : "");
+      a.hidden = false; a.onclick = signIn;
+      if (n) { // Improvement 2: taps are waiting and can't go until someone signs back in
+        a.className = "unsent";
+        a.textContent = "⚠ " + taps + " NOT SENT – tap here to send";
+      } else {
+        a.className = "signin";
+        a.textContent = email ? "Tap to reconnect" : "Tap to sign in with Google";
+      }
+    } else if (n && anyStuck()) {
+      a.hidden = false; a.className = "unsent";
+      a.textContent = "⚠ " + taps + " not sent – tap here to retry";
+      a.onclick = function () { netOk = true; evError = ""; sync(); };
     } else {
       s.hidden = false;
       s.textContent = "✓ Online · synced " + (lastSync ? new Date(lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") + (send && anyStuck() ? " · " + send : "");
@@ -553,12 +591,13 @@
     if (token && window.google && google.accounts) google.accounts.oauth2.revoke(token, function () {});
     token = null; email = ""; LS.set("email", ""); needSignIn = true; render();
   };
-  window.addEventListener("online", function () { netOk = true; render(); sync(); });
+  document.addEventListener("click", autoReconnect, true); // capture: runs inside the tap, before the button's own handler
+  window.addEventListener("online", function () { netOk = true; loadGis().then(initClient).catch(function () {}); render(); sync(); });
   window.addEventListener("offline", function () { render(); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) sync(); });
   setInterval(function () { if (!document.hidden) sync(); }, C.POLL_MS || 15000);
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
   setDate();
-  if (online()) loadGis().catch(function () {});
+  if (online()) loadGis().then(initClient).catch(function () {});
 })();
